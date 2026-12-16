@@ -128,3 +128,17 @@ def test_guard_restores_non_test_edits(bank_repo: Path):
     assert restored == ["bank/payments/transfer.py"]
     assert target.read_text() == original
     assert "tests/test_transfer.py" in verifier.new_test_files(bank_repo)
+
+
+def test_agent_failure_falls_back_to_coverage_only(bank_repo: Path, monkeypatch):
+    from qe_agents.pr_gap_reviewer import agent
+
+    async def boom(*_a, **_k):
+        raise RuntimeError("Not logged in")
+
+    monkeypatch.setattr(agent, "run_agent", boom)
+    assert main(["--repo", str(bank_repo), "--base", "main"]) == 0
+    data = json.loads((bank_repo / "qe-out" / "review.json").read_text())
+    assert data["mode"] == "dry-run"
+    assert data["gaps"][0]["risk"] == 5
+    assert any("could not run" in n for n in data["notes"])

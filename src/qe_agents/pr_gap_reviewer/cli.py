@@ -71,13 +71,18 @@ def main(argv: list[str] | None = None) -> int:
     mode = "dry-run" if args.dry_run else ("analysis" if args.no_author else "full")
 
     if not args.dry_run and any(f.category == "source" for f in hunk_facts):
-        from .agent import DEFAULT_MODEL, run_agent
+        from .agent import DEFAULT_MODEL, AgentRun, run_agent
 
-        run = asyncio.run(run_agent(
-            repo, base_sha, [f.to_dict() for f in hunk_facts],
-            model=args.model or DEFAULT_MODEL, max_tests=args.max_tests,
-            author=not args.no_author, budget_usd=args.budget_usd,
-        ))
+        try:
+            run = asyncio.run(run_agent(
+                repo, base_sha, [f.to_dict() for f in hunk_facts],
+                model=args.model or DEFAULT_MODEL, max_tests=args.max_tests,
+                author=not args.no_author, budget_usd=args.budget_usd,
+            ))
+        except Exception as exc:  # the SDK raises on auth, network and CLI errors
+            run = AgentRun({}, None, 0, f"{type(exc).__name__}: {str(exc)[:300]}")
+            mode = "dry-run"
+            notes.append("The Claude agent could not run, so this review is coverage-only.")
         cost = run.cost_usd
         if run.error:
             notes.append(f"Agent run ended early ({run.error}); showing what it produced.")

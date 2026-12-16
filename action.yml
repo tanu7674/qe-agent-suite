@@ -62,7 +62,12 @@ runs:
         args=(--base "$BASE_REF" --budget-usd "${{ inputs.budget-usd }}" \
               --max-tests "${{ inputs.max-tests }}" --model "${{ inputs.model }}" \
               --out-dir "$RUNNER_TEMP/qe-out")
-        case "${{ inputs.mode }}" in
+        mode="${{ inputs.mode }}"
+        if [ "$mode" != "dry-run" ] && [ -z "$ANTHROPIC_API_KEY" ]; then
+          echo "::warning::ANTHROPIC_API_KEY is not set, so this run is coverage-only (dry-run)."
+          mode=dry-run
+        fi
+        case "$mode" in
           dry-run) args+=(--dry-run) ;;
           analysis) args+=(--no-author) ;;
         esac
