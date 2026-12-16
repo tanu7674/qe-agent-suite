@@ -28,6 +28,9 @@ def test_classify_file():
     assert diff.classify_file("package-lock.json") == "skip"
     assert diff.classify_file("README.md") == "docs"
     assert diff.classify_file(".github/workflows/ci.yml") == "config"
+    assert diff.classify_file(".gitignore") == "config"
+    assert diff.classify_file("playwright.config.js") == "config"
+    assert diff.classify_file("vitest.config.ts") == "config"
     assert diff.classify_file("src/payments/upi.py") == "source"
 
 

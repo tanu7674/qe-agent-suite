@@ -26,7 +26,9 @@ SKIP_PATTERNS = [
 DOC_PATTERNS = ["*.md", "*.rst", "*.txt", "docs/*", "LICENSE*"]
 CONFIG_PATTERNS = [
     "*.yml", "*.yaml", "*.toml", "*.ini", "*.cfg", "*.json", "Dockerfile*", ".github/*",
-    "*.properties", "*.env*",
+    "*.properties", "*.env*", ".gitignore", ".*ignore", ".gitattributes", ".editorconfig",
+    ".npmrc", ".nvmrc", "*.config.js", "*.config.mjs", "*.config.cjs", "*.config.ts",
+    ".eslintrc*", ".prettierrc*", "tsconfig*.json",
 ]
 
 HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
