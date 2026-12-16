@@ -1,0 +1,35 @@
+# Copy to .github/workflows/qe-gap-review.yml in the pilot repo.
+# Needs a repo secret ANTHROPIC_API_KEY.
+name: QE gap review
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+permissions:
+  contents: write        # only needed for companion-branch
+  pull-requests: write   # to post the review comment
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # the reviewer needs the base branch history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install project and run tests with per-test coverage
+        run: |
+          pip install -e . pytest pytest-cov
+          pytest --cov=. --cov-context=test || true
+          coverage json --show-contexts -o coverage.json
+      - uses: tanu7674/qe-agent-suite@v0
+        with:
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          mode: full
+          budget-usd: "3"
+          setup-cmd: pip install -e .
+          companion-branch: "true"

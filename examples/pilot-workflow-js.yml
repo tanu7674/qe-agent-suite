@@ -1,0 +1,31 @@
+# Copy to .github/workflows/qe-gap-review.yml in a JavaScript/TypeScript pilot repo.
+name: QE gap review
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install and run unit tests with coverage
+        run: |
+          npm ci
+          npx jest --coverage --coverageReporters=lcov --coverageReporters=cobertura || true
+      - uses: tanu7674/qe-agent-suite@v0
+        with:
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          coverage: coverage/lcov.info
+          setup-cmd: npm ci

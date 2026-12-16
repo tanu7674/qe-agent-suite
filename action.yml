@@ -1,0 +1,114 @@
+name: QE PR test gap reviewer
+description: >
+  Shows which tests a pull request exercises, which new behaviour has no asserting
+  test, and drafts verified tests in the repo's own style. Advisory by default.
+inputs:
+  anthropic-api-key:
+    description: Anthropic API key (pass a secret). Not needed when mode is dry-run.
+    required: false
+  mode:
+    description: "full (find gaps and draft tests), analysis (find gaps only) or dry-run (coverage only, no model calls)"
+    default: full
+  base:
+    description: Base ref to compare against. Defaults to the PR base branch.
+    default: ""
+  coverage:
+    description: Coverage report path(s), space separated. Auto-discovered when empty.
+    default: ""
+  budget-usd:
+    description: Model spend cap per run, in USD.
+    default: "3"
+  max-tests:
+    description: How many gaps to draft tests for.
+    default: "5"
+  model:
+    description: Claude model id.
+    default: claude-opus-5-5
+  setup-cmd:
+    description: Command that installs test dependencies, run in the base checkout before verifying.
+    default: ""
+  blocking:
+    description: Fail the job when a high-risk gap has no verified test.
+    default: "false"
+  companion-branch:
+    description: Push verified tests to a branch named qe/tests-for-pr-<number> (needs contents write).
+    default: "false"
+  comment:
+    description: Post or update the review as a PR comment (needs pull-requests write).
+    default: "true"
+outputs:
+  gaps:
+    description: Number of gaps found.
+    value: ${{ steps.review.outputs.gaps }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install reviewer
+      shell: bash
+      run: python -m pip install --quiet "${{ github.action_path }}"
+    - name: Run review
+      id: review
+      shell: bash
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        BASE_REF: ${{ inputs.base || format('origin/{0}', github.base_ref) }}
+        SETUP_CMD: ${{ inputs.setup-cmd }}
+        COVERAGE: ${{ inputs.coverage }}
+      run: |
+        set -o pipefail
+        args=(--base "$BASE_REF" --budget-usd "${{ inputs.budget-usd }}" \
+              --max-tests "${{ inputs.max-tests }}" --model "${{ inputs.model }}" \
+              --out-dir "$RUNNER_TEMP/qe-out")
+        case "${{ inputs.mode }}" in
+          dry-run) args+=(--dry-run) ;;
+          analysis) args+=(--no-author) ;;
+        esac
+        for c in $COVERAGE; do args+=(--coverage "$c"); done
+        [ -n "$SETUP_CMD" ] && args+=(--setup-cmd "$SETUP_CMD")
+        [ "${{ inputs.blocking }}" = "true" ] && args+=(--blocking)
+        status=0
+        qe-pr-review "${args[@]}" > /dev/null || status=$?
+        echo "gaps=$(python -c "import json,sys;print(len(json.load(open(sys.argv[1]))['gaps']))" "$RUNNER_TEMP/qe-out/review.json")" >> "$GITHUB_OUTPUT"
+        cat "$RUNNER_TEMP/qe-out/review.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "exit_status=$status" >> "$GITHUB_OUTPUT"
+    - name: Push verified tests to a companion branch
+      if: inputs.companion-branch == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        files=$(cat "$RUNNER_TEMP/qe-out/verified-tests.txt" || true)
+        [ -z "$files" ] && { echo "No verified tests to push."; exit 0; }
+        branch="qe/tests-for-pr-$PR"
+        git config user.name "qe-gap-reviewer[bot]"
+        git config user.email "qe-gap-reviewer@users.noreply.github.com"
+        git checkout -B "$branch"
+        git add $files
+        git commit -m "Add tests drafted by the QE gap reviewer for PR #$PR"
+        git push --force origin "$branch"
+        echo "" >> "$RUNNER_TEMP/qe-out/review.md"
+        echo "Verified tests are on branch \`$branch\`: ${{ github.server_url }}/${{ github.repository }}/compare/${{ github.head_ref }}...$branch" >> "$RUNNER_TEMP/qe-out/review.md"
+    - name: Post or update PR comment
+      if: inputs.comment == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        body_file="$RUNNER_TEMP/qe-out/review.md"
+        existing=$(gh api "repos/${{ github.repository }}/issues/$PR/comments?per_page=100" \
+          --jq '[.[] | select(.body | startswith("<!-- qe-pr-gap-reviewer -->"))][0].id // empty')
+        if [ -n "$existing" ]; then
+          gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$existing" -F body=@"$body_file" > /dev/null
+        else
+          gh api -X POST "repos/${{ github.repository }}/issues/$PR/comments" -F body=@"$body_file" > /dev/null
+        fi
+    - name: Enforce blocking policy
+      if: inputs.blocking == 'true' && steps.review.outputs.exit_status != '0'
+      shell: bash
+      run: |
+        echo "::error::High-risk gap with no verified test."
+        exit 1
