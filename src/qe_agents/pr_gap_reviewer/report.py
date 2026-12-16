@@ -33,7 +33,8 @@ def render(
 
     out = [MARKER, "## Test impact and gap review", ""]
     out.append(
-        f"**Summary:** {len(source_hunks)} source hunks, "
+        f"**Summary:** {len(source_hunks)} source "
+        f"hunk{'' if len(source_hunks) == 1 else 's'}, "
         f"{len([f for f in source_hunks if f.id in exercised_ids])} exercised by tests, "
         f"{len(gaps)} gaps ({len(high)} high risk). Verdict: **{verdict}**."
     )
@@ -64,7 +65,7 @@ def render(
     for f in source_hunks:
         e = by_id.get(f.id)
         tests = (e or {}).get("tests") or f.covered_by_tests
-        src = (e or {}).get("source") or (f.coverage_source if tests else "none")
+        src = (e or {}).get("source") or f.coverage_source
         cov = "" if f.coverage_ratio is None else f", {f.coverage_ratio:.0%} lines covered"
         listed = ", ".join(f"`{t}`" for t in tests[:8]) or "no tests found"
         more = f" (+{len(tests) - 8} more)" if len(tests) > 8 else ""

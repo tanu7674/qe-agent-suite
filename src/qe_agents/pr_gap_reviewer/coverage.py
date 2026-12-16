@@ -100,7 +100,8 @@ def load(paths: list[Path]) -> CoverageMap:
 
 
 DEFAULT_REPORT_GLOBS = [
-    "coverage.json", "coverage.xml", "coverage/cobertura-coverage.xml", "coverage/lcov.info",
+    "coverage.json", "coverage/coverage.json", "coverage.xml",
+    "coverage/cobertura-coverage.xml", "coverage/lcov.info",
     "lcov.info", "target/site/cobertura/coverage.xml", "build/reports/cobertura/coverage.xml",
 ]
 

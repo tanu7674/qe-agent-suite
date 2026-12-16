@@ -71,3 +71,9 @@ pytest -q && ruff check src tests
 The tests build a small banking repo with a PR that adds a daily transfer limit and
 check that the reviewer flags it as the top high-risk gap, that a real test of the
 limit is marked verified, and that a happy-path-only test is marked weak.
+
+### Using the Action from another private repo
+
+This repo is private, so other repos can only use the Action after you allow it:
+**Settings → Actions → General → Access → "Accessible from repositories owned by the
+user"**. The pilot (Pickxit) uses `tanu7674/qe-agent-suite@main`.
