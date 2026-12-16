@@ -1,6 +1,6 @@
 ---
 name: pr-test-gap-reviewer
-description: Review a pull request or branch diff for test impact and test gaps: which tests exercise the change, which new behaviour has no asserting test, and draft verified tests in the repo's style.
+description: "Review a pull request or branch diff for test impact and test gaps: which tests exercise the change, which new behaviour has no asserting test, and draft verified tests in the repo's style."
 ---
 
 # PR test gap reviewer (QE agent suite, Agent 2)
