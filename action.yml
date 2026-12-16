@@ -6,6 +6,11 @@ inputs:
   anthropic-api-key:
     description: Anthropic API key (pass a secret). Not needed when mode is dry-run.
     required: false
+  claude-code-oauth-token:
+    description: >
+      Alternative to an API key for personal use: a token from `claude setup-token`,
+      billed to your Claude subscription.
+    required: false
   mode:
     description: "full (find gaps and draft tests), analysis (find gaps only) or dry-run (coverage only, no model calls)"
     default: full
@@ -54,6 +59,7 @@ runs:
       shell: bash
       env:
         ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude-code-oauth-token }}
         BASE_REF: ${{ inputs.base || format('origin/{0}', github.base_ref) }}
         SETUP_CMD: ${{ inputs.setup-cmd }}
         COVERAGE: ${{ inputs.coverage }}
@@ -63,8 +69,8 @@ runs:
               --max-tests "${{ inputs.max-tests }}" --model "${{ inputs.model }}" \
               --out-dir "$RUNNER_TEMP/qe-out")
         mode="${{ inputs.mode }}"
-        if [ "$mode" != "dry-run" ] && [ -z "$ANTHROPIC_API_KEY" ]; then
-          echo "::warning::ANTHROPIC_API_KEY is not set, so this run is coverage-only (dry-run)."
+        if [ "$mode" != "dry-run" ] && [ -z "$ANTHROPIC_API_KEY" ] && [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+          echo "::warning::No ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, so this run is coverage-only (dry-run)."
           mode=dry-run
         fi
         case "$mode" in

@@ -46,7 +46,9 @@ Output goes to `qe-out/review.md` (the PR comment), `qe-out/review.json` and
 
 ### Run it on pull requests
 
-Add `ANTHROPIC_API_KEY` as a repository secret in the pilot repo, then copy
+Add `ANTHROPIC_API_KEY` as a repository secret in the pilot repo (or, for personal
+use on your own repos, a `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, passed as
+the `claude-code-oauth-token` input), then copy
 `examples/pilot-workflow-python.yml` (or `-js.yml`) to `.github/workflows/`.
 Action inputs are documented in `action.yml`.
 
