@@ -3,7 +3,9 @@ name: pr-test-gap-reviewer
 description: "Review a pull request or branch diff for test impact and test gaps: which tests exercise the change, which new behaviour has no asserting test, and draft verified tests in the repo's style."
 ---
 
-# PR test gap reviewer (QE agent suite, Agent 2)
+# PR Test Gap Reviewer
+
+Designed by Tanu, built with help from Claude. Part of the QE agent suite (Agent 2).
 
 Use this on a PR number, a branch, or the current working-tree diff. The output is one review report plus, if the user agrees, verified tests. Never push to the PR author's branch without explicit consent; offer a companion branch or suggested commits instead.
 
