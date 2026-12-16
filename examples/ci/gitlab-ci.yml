@@ -1,0 +1,23 @@
+# GitLab CI: review every merge request. Add ANTHROPIC_API_KEY (or your provider's
+# variables, see docs/run-anywhere.md) as a masked CI/CD variable.
+qe-gap-review:
+  image: python:3.12
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - pip install --quiet "qe-agents @ git+https://github.com/tanu7674/qe-agent-suite"  # or the .whl file
+    - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    # install your project's test dependencies here, e.g. pip install -e . or npm ci
+    - qe-pr-review --base "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" --out-dir qe-out || true
+    # optional: post the report on the merge request (needs a GITLAB_TOKEN with api scope)
+    - |
+      if [ -n "$GITLAB_TOKEN" ]; then
+        python -c "import json,sys;print(json.dumps({'body':open('qe-out/review.md').read()}))" > note.json
+        curl --fail -sS -X POST -H "PRIVATE-TOKEN: $GITLAB_TOKEN" -H "Content-Type: application/json" \
+          --data @note.json "$CI_API_V4_URL/projects/$CI_PROJECT_ID/merge_requests/$CI_MERGE_REQUEST_IID/notes"
+      fi
+  artifacts:
+    when: always
+    paths: [qe-out/]

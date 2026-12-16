@@ -11,6 +11,12 @@ inputs:
       Alternative to an API key for personal use: a token from `claude setup-token`,
       billed to your Claude subscription.
     required: false
+  provider:
+    description: >
+      Where the AI model runs: auto, anthropic, bedrock, vertex, foundry, gateway or none.
+      For bedrock, vertex, foundry and gateway, set that provider's credentials as job
+      environment variables (see docs/run-anywhere.md). auto picks from the environment.
+    default: auto
   mode:
     description: "full (find gaps and draft tests), analysis (find gaps only) or dry-run (coverage only, no model calls)"
     default: full
@@ -27,7 +33,7 @@ inputs:
     description: How many gaps to draft tests for.
     default: "5"
   model:
-    description: Claude model id.
+    description: Model id. On Microsoft Foundry, your deployment name.
     default: claude-opus-5-5
   setup-cmd:
     description: Command that installs test dependencies, run in the base checkout before verifying.
@@ -69,8 +75,11 @@ runs:
               --max-tests "${{ inputs.max-tests }}" --model "${{ inputs.model }}" \
               --out-dir "$RUNNER_TEMP/qe-out")
         mode="${{ inputs.mode }}"
-        if [ "$mode" != "dry-run" ] && [ -z "$ANTHROPIC_API_KEY" ] && [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
-          echo "::warning::No ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, so this run is coverage-only (dry-run)."
+        [ -z "$ANTHROPIC_API_KEY" ] && unset ANTHROPIC_API_KEY
+        [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ] && unset CLAUDE_CODE_OAUTH_TOKEN
+        args+=(--provider "${{ inputs.provider }}")
+        if [ "$mode" != "dry-run" ] && ! qe-pr-review --check --provider "${{ inputs.provider }}"; then
+          echo "::warning::No AI provider is ready, so this run is coverage-only (dry-run)."
           mode=dry-run
         fi
         case "$mode" in

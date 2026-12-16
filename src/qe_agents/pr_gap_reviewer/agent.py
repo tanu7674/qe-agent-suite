@@ -202,6 +202,7 @@ async def run_agent(
     author: bool = True,
     budget_usd: float = 3.0,
     max_turns: int = 60,
+    env: dict[str, str] | None = None,
 ) -> AgentRun:
     prompt = SUPERVISOR_PROMPT.format(
         base_sha=base_sha,
@@ -224,6 +225,7 @@ async def run_agent(
         max_turns=max_turns,
         max_budget_usd=budget_usd,
         output_format={"type": "json_schema", "schema": RESULT_SCHEMA},
+        env=env or {},  # selects Bedrock, Vertex, Foundry or a gateway when set
     )
 
     final: ResultMessage | None = None

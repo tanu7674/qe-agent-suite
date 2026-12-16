@@ -9,7 +9,7 @@ Designed by Tanu, built with help from Claude. Part of the QE agent suite (Agent
 
 Use this on a PR number, a branch, or the current working-tree diff. The output is one review report plus, if the user agrees, verified tests. Never push to the PR author's branch without explicit consent; offer a companion branch or suggested commits instead.
 
-If the `qe-pr-review` command is installed (`pip install` this repo), run it first: `qe-pr-review --base origin/<base> --dry-run` gives the deterministic facts (hunks, coverage, risk) for free, and a run without `--dry-run` does the whole pipeline below with a spend cap. Otherwise follow the steps by hand.
+If the `qe-pr-review` command is installed (`pip install` this repo), run it first: `qe-pr-review --base origin/<base> --dry-run` gives the deterministic facts (hunks, coverage, risk) for free, and a run without `--dry-run` does the whole pipeline below with a spend cap. The command needs no Claude app: it works with the Anthropic API, Amazon Bedrock, Google Vertex AI, Microsoft Foundry or a company LLM gateway (`--provider`, auto-detected; `qe-pr-review --check` shows which). Otherwise follow the steps by hand.
 
 ## Inputs to settle first
 - Target: PR number (fetch with `gh api repos/{owner}/{repo}/pulls/{n}` and `.../files`), branch vs base, or `git diff` of the working tree. Find the merge base: `git merge-base HEAD origin/<base>`.

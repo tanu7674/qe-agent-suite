@@ -32,6 +32,15 @@ repo's own style. It is advisory by default and never pushes to the author's bra
 
 The model never grades its own tests: verification is plain Python.
 
+### Run it without the Claude app
+
+The reviewer is a normal command-line tool. It runs on any machine or CI system with
+Python 3.10+ and git, and talks to Claude through the Anthropic API, Amazon Bedrock,
+Google Vertex AI, Microsoft Foundry or your own LLM gateway (`--provider`, auto-detected).
+With no AI credentials it still gives a coverage-only review. For other AI assistants,
+`portable/AGENTS.md` has the same method as plain instructions. CI examples for GitLab,
+Jenkins and Azure DevOps are in `examples/ci/`. Full guide: `docs/run-anywhere.md`.
+
 ### Run it locally
 
 ```bash

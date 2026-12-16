@@ -1,8 +1,15 @@
 """Command line entry point: `qe-pr-review`.
 
+Runs anywhere Python 3.10+ and git run: your laptop, any CI system, a container.
+No Claude app is needed. The AI part needs credentials for one provider
+(Anthropic API, Amazon Bedrock, Google Vertex AI, Microsoft Foundry or your own
+LLM gateway); with none it still gives a coverage-only review.
+
 Examples:
-    qe-pr-review --base origin/main                 # full run (needs ANTHROPIC_API_KEY)
-    qe-pr-review --base origin/main --dry-run       # coverage-only, no model calls
+    qe-pr-review --check                            # show which AI provider will be used
+    qe-pr-review --base origin/main                 # full run
+    qe-pr-review --base origin/main --provider bedrock
+    qe-pr-review --base origin/main --dry-run       # coverage-only, no AI calls
     qe-pr-review --base origin/main --no-author     # find gaps, do not write tests
 """
 
@@ -16,7 +23,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import coverage as cov
-from . import diff, facts, report, verifier
+from . import diff, facts, providers, report, verifier
 from .risk import RiskModel
 
 
@@ -24,27 +31,44 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="qe-pr-review", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--repo", type=Path, default=Path("."), help="repo root (default: .)")
-    p.add_argument("--base", required=True, help="base ref, e.g. origin/main")
+    p.add_argument("--base", help="base ref, e.g. origin/main (required unless --check)")
     p.add_argument("--head", default="HEAD", help="head ref (default: HEAD)")
     p.add_argument("--coverage", type=Path, action="append", default=[],
                    help="coverage report(s); auto-discovered when omitted")
     p.add_argument("--risk-config", type=Path, help="path to qe-risk.yml")
-    p.add_argument("--dry-run", action="store_true", help="no model calls; coverage-only gaps")
+    p.add_argument("--dry-run", action="store_true", help="no AI calls; coverage-only gaps")
+    p.add_argument("--provider", choices=providers.PROVIDERS, default="auto",
+                   help="where the AI model runs (default: auto-detect from environment)")
+    p.add_argument("--check", action="store_true",
+                   help="print which AI provider would be used, then exit")
     p.add_argument("--no-author", action="store_true", help="find gaps but do not draft tests")
     p.add_argument("--max-tests", type=int, default=5)
     p.add_argument("--budget-usd", type=float, default=3.0, help="model spend cap per run")
-    p.add_argument("--model", default=None, help="Claude model id (default: claude-opus-5-5)")
+    p.add_argument("--model", default=None,
+                   help="model id (default: claude-opus-5-5; on Foundry, your deployment name)")
     p.add_argument("--setup-cmd", default="",
                    help="command to install deps in the base checkout before verifying")
     p.add_argument("--test-timeout", type=int, default=300)
     p.add_argument("--blocking", action="store_true",
                    help="exit 1 when a high-risk gap has no verified test")
     p.add_argument("--out-dir", type=Path, default=Path("qe-out"))
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if not args.check and not args.base:
+        p.error("--base is required")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    provider = providers.resolve(args.provider)
+    if args.check:
+        if provider.ready:
+            print(f"AI provider: {provider.name} (ready)")
+        else:
+            print(f"AI provider: {provider.name}. {provider.problem}. "
+                  "Reviews will be coverage-only until this is set.")
+        return 0 if provider.ready else 2
+
     repo = args.repo.resolve()
     out_dir = args.out_dir if args.out_dir.is_absolute() else repo / args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -69,8 +93,12 @@ def main(argv: list[str] | None = None) -> int:
     verifications: list[verifier.Verification] = []
     cost = None
     mode = "dry-run" if args.dry_run else ("analysis" if args.no_author else "full")
+    if mode != "dry-run" and not provider.ready:
+        notes.append(f"No AI provider ready ({provider.problem}), so this review is "
+                     "coverage-only.")
+        mode = "dry-run"
 
-    if not args.dry_run and any(f.category == "source" for f in hunk_facts):
+    if mode != "dry-run" and any(f.category == "source" for f in hunk_facts):
         from .agent import DEFAULT_MODEL, AgentRun, run_agent
 
         try:
@@ -78,11 +106,13 @@ def main(argv: list[str] | None = None) -> int:
                 repo, base_sha, [f.to_dict() for f in hunk_facts],
                 model=args.model or DEFAULT_MODEL, max_tests=args.max_tests,
                 author=not args.no_author, budget_usd=args.budget_usd,
+                env=provider.env,
             ))
         except Exception as exc:  # the SDK raises on auth, network and CLI errors
             run = AgentRun({}, None, 0, f"{type(exc).__name__}: {str(exc)[:300]}")
             mode = "dry-run"
-            notes.append("The Claude agent could not run, so this review is coverage-only.")
+            notes.append(f"The AI agent could not run on {provider.name}, so this review is "
+                         "coverage-only.")
         cost = run.cost_usd
         if run.error:
             notes.append(f"Agent run ended early ({run.error}); showing what it produced.")

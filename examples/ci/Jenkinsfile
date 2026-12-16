@@ -1,0 +1,18 @@
+// Jenkins (multibranch pipeline): review pull requests. Store the key as a
+// "Secret text" credential named anthropic-api-key, or use your provider's variables.
+pipeline {
+  agent { docker { image 'python:3.12' } }
+  environment { ANTHROPIC_API_KEY = credentials('anthropic-api-key') }
+  stages {
+    stage('QE gap review') {
+      when { changeRequest() }
+      steps {
+        sh 'pip install --quiet "qe-agents @ git+https://github.com/tanu7674/qe-agent-suite"'
+        sh 'git fetch origin "$CHANGE_TARGET"'
+        // install your project's test dependencies here
+        sh 'qe-pr-review --base "origin/$CHANGE_TARGET" --out-dir qe-out || true'
+      }
+      post { always { archiveArtifacts artifacts: 'qe-out/**', allowEmptyArchive: true } }
+    }
+  }
+}

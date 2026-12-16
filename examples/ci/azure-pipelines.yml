@@ -1,0 +1,21 @@
+# Azure DevOps: review pull requests. Add ANTHROPIC_API_KEY as a secret pipeline
+# variable, or use Microsoft Foundry (see docs/run-anywhere.md).
+pr: [main]
+pool: { vmImage: ubuntu-latest }
+steps:
+  - checkout: self
+    fetchDepth: 0
+  - task: UsePythonVersion@0
+    inputs: { versionSpec: "3.12" }
+  - script: pip install --quiet "qe-agents @ git+https://github.com/tanu7674/qe-agent-suite"
+    displayName: Install reviewer
+  - script: |
+      target="${SYSTEM_PULLREQUEST_TARGETBRANCH#refs/heads/}"
+      git fetch origin "$target"
+      qe-pr-review --base "origin/$target" --out-dir qe-out || true
+    displayName: QE gap review
+    env:
+      ANTHROPIC_API_KEY: $(ANTHROPIC_API_KEY)
+  - publish: qe-out
+    artifact: qe-gap-review
+    condition: always()
